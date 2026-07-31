@@ -26,14 +26,14 @@ sudo make install
 ```
 
 Builds three tools:
-- `ashy` — run .ashy files directly
+- `win` — run .ashy files directly
 - `ashyvm` — run compiled .akf bytecode
 - `ashyc` — compile .ashy → .akf binary
 
 ## Run your first app
 
 ```bash
-ashy examples/cli/hello.ashy
+win examples/cli/hello.ashy
 ```
 
 ## Build a web server
@@ -53,7 +53,7 @@ capability main
 ```
 
 ```bash
-ashy examples/web/server.ashy
+win examples/web/server.ashy
 # → open http://localhost:8080
 ```
 
@@ -76,6 +76,15 @@ if is_home
 end
 ```
 
+### Loops
+
+```ashy
+call split one,two,three COMMA =>items
+each items =>item
+    call print item
+end
+```
+
 ### Capabilities (functions)
 
 ```ashy
@@ -94,7 +103,7 @@ capability main
 ### Compile to bytecode
 
 ```bash
-ashy capabilities/compile.ashy goal compile_ashy in=myapp.ashy out=myapp.akf
+win capabilities/compile.ashy goal compile_ashy in=myapp.ashy out=myapp.akf
 ashyvm myapp.akf
 ```
 
@@ -106,6 +115,7 @@ Compiled `.akf` files are tiny — a full app compiles to under 200 bytes.
 |---------|-------------|
 | `examples/cli/hello.ashy` | Print to terminal |
 | `examples/cli/greet.ashy` | Accept input, greet by name |
+| `examples/cli/counter.ashy` | Count with loops |
 | `examples/web/server.ashy` | HTTP server, serve HTML |
 | `examples/web/router.ashy` | Multi-route web app |
 | `examples/api/json_api.ashy` | JSON API with /health and /hello |
@@ -141,11 +151,11 @@ Compiled `.akf` files are tiny — a full app compiles to under 200 bytes.
 
 | | Size |
 |--|------|
-| Ashy runtime (`ashy`) | 53KB |
+| Ashy runtime (`win`) | 53KB |
 | Ashy VM (`ashyvm`) | 35KB |
 | Hello world binary (C) | 33KB |
 | Hello world bytecode (Ashy) | 86 bytes |
 
 ## License
 
-MIT
+Apache 2.0 — see [LICENSE](LICENSE)

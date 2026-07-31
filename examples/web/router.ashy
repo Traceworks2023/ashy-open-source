@@ -1,0 +1,41 @@
+brain router_example
+
+capability page_home
+    procedure
+        call set <h1>Home</h1><p>Welcome.</p> =>http_response_body
+
+capability page_about
+    procedure
+        call set <h1>About</h1><p>Built with Ashy.</p> =>http_response_body
+
+capability page_not_found
+    procedure
+        call set 404 =>http_status
+        call set <h1>404</h1><p>Page not found.</p> =>http_response_body
+
+capability handle_request
+    procedure
+        call set 200 =>http_status
+        call set text/html =>http_content_type
+
+        call eq http_path / =>is_home
+        if is_home
+            call call_cap page_home
+        end
+
+        call eq http_path /about =>is_about
+        if is_about
+            call call_cap page_about
+        end
+
+        call neq http_path / =>not_home
+        call neq http_path /about =>not_about
+        call and not_home not_about =>is_404
+        if is_404
+            call call_cap page_not_found
+        end
+
+capability main
+    procedure
+        call print Ashy router on port 8080
+        call http_serve 8080 handle_request

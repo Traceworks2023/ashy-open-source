@@ -1,0 +1,12 @@
+brain counter
+
+capability main
+    procedure
+        call set 1 =>i
+        call set 5 =>limit
+        each_n limit do i
+            call concat Counting: SPACE i =>msg
+            call print msg
+            call add i 1 =>i
+        end
+        call print Done!

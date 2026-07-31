@@ -1,0 +1,5 @@
+brain hello
+
+capability main
+    procedure
+        call print Hello from Ashy!

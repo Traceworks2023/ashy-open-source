@@ -1,0 +1,11 @@
+brain greet
+
+capability main
+    requires name
+    procedure
+        call is_set name =>has_name
+        if not has_name
+            call set World =>name
+        end
+        call concat Hello COMMA SPACE name BANG =>msg
+        call print msg

@@ -1,0 +1,29 @@
+brain json_api
+
+capability handle_request
+    procedure
+        call eq http_path /health =>is_health
+        if is_health
+            call set 200 =>http_status
+            call set application/json =>http_content_type
+            call set {"status":"ok","version":"1.0"} =>http_response_body
+        end
+
+        call eq http_path /hello =>is_hello
+        if is_hello
+            call set 200 =>http_status
+            call set application/json =>http_content_type
+            call is_set name =>has_name
+            if has_name
+                call concat {"message":"Hello COMMA SPACE name} =>http_response_body
+                call concat http_response_body "} =>http_response_body
+            end
+            if not has_name
+                call set {"message":"Hello, World!"} =>http_response_body
+            end
+        end
+
+capability main
+    procedure
+        call print Ashy JSON API on port 3000
+        call http_serve 3000 handle_request

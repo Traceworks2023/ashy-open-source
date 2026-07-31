@@ -1,0 +1,23 @@
+brain web_server
+
+capability handle_request
+    procedure
+        call eq http_path / =>is_home
+        if is_home
+            call set 200 =>http_status
+            call set text/html =>http_content_type
+            call concat <h1>Welcome to Ashy</h1> NEWLINE =>http_response_body
+            call concat http_response_body <p>A tiny framework. No dependencies.</p> =>http_response_body
+        end
+
+        call neq http_path / =>is_other
+        if is_other
+            call set 404 =>http_status
+            call set text/html =>http_content_type
+            call set <h1>404 Not Found</h1> =>http_response_body
+        end
+
+capability main
+    procedure
+        call print Starting Ashy web server on port 8080...
+        call http_serve 8080 handle_request

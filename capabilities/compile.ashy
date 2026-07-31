@@ -1,0 +1,226 @@
+brain compile
+
+# compile.ashy — Ashy compiler written in Ashy.
+# Compiles .ashy source → .akf (Ashy Kernel Format text bytecode)
+#
+# Usage:
+#   ./ashy-nano capabilities/compile.ashy goal compile_ashy in=prog.ashy out=prog.akf
+#
+# AKF format (text bytecode, human-readable):
+#   CAP:name        — capability definition
+#   PUSHS:value     — push literal
+#   PUSHV:varname   — push env var value
+#   STORE:varname   — store to env var
+#   CALL:name:argc  — call builtin
+#   CALLC:name      — call capability
+#   IF:varname      — if truthy block
+#   IFNOT:varname   — if falsy block
+#   ENDIF           — end if
+#   EACH:list:var   — loop over list
+#   ENDEACH         — end loop
+#   RET             — return
+#   HALT            — stop
+
+capability compile_ashy
+    requires in
+    procedure
+        call is_set out =>co_has_out
+        call not co_has_out =>co_need_out
+        if co_need_out
+            call replace in .ashy .akf =>out
+        end
+
+        call read_file in =>co_src
+        call length co_src =>co_src_len
+        call eq co_src_len 0 =>co_empty
+        if co_empty
+            call concat Cannot read: SPACE in =>co_err
+            call print co_err
+        end
+
+        call not co_empty =>co_has_src
+        if co_has_src
+            call split co_src NEWLINE =>co_lines
+
+            # start output with AKF header
+            call concat # SPACE AKF SPACE v1 NEWLINE =>co_out
+
+            # Track state
+            call set 0 =>co_in_proc
+            call set 0 =>co_cur_cap
+
+            each co_lines do co_line
+                call trim co_line =>co_tl
+                call length co_tl =>co_tl_len
+                call eq co_tl_len 0 =>co_tl_blank
+                if co_tl_blank
+                end
+
+                call not co_tl_blank =>co_tl_real
+                if co_tl_real
+                    # skip comment lines
+                    call starts_with co_tl # =>co_is_comment
+                    if co_is_comment
+                    end
+
+                    call not co_is_comment =>co_tl_code
+                    if co_tl_code
+                        # capability declaration
+                        call starts_with co_tl capability SPACE =>co_is_cap
+                        if co_is_cap
+                            # close previous cap if open
+                            call eq co_cur_cap 1 =>co_was_open
+                            if co_was_open
+                                call concat co_out RET NEWLINE =>co_out
+                            end
+                            call substr co_tl 11 =>co_capname
+                            call trim co_capname =>co_capname
+                            call concat co_out CAP COLON co_capname NEWLINE =>co_out
+                            call set 1 =>co_cur_cap
+                            call set 0 =>co_in_proc
+                        end
+
+                        # procedure keyword
+                        call eq co_tl procedure =>co_is_proc
+                        if co_is_proc
+                            call set 1 =>co_in_proc
+                        end
+
+                        # only compile inside procedure
+                        call eq co_in_proc 1 =>co_compiling
+
+                        # call instruction
+                        call starts_with co_tl call SPACE =>co_is_call
+                        call and co_compiling co_is_call =>co_do_call
+                        if co_do_call
+                            # compile the call line
+                            call concat co_tl EMPTY =>ccl_line
+                            call call_cap compile_call_line
+                            call concat co_out co_akf_out NEWLINE =>co_out
+                        end
+
+                        # if block
+                        call starts_with co_tl if SPACE =>co_is_if
+                        call and co_compiling co_is_if =>co_do_if
+                        if co_do_if
+                            call substr co_tl 3 =>cif_rest
+                            call trim cif_rest =>cif_rest
+                            call starts_with cif_rest not SPACE =>cif_neg
+                            if cif_neg
+                                call substr cif_rest 4 =>cif_cond
+                                call trim cif_cond =>cif_cond
+                                call concat co_out IFNOT COLON cif_cond NEWLINE =>co_out
+                            end
+                            call not cif_neg =>cif_pos
+                            if cif_pos
+                                call concat co_out IF COLON cif_rest NEWLINE =>co_out
+                            end
+                        end
+
+                        # end keyword
+                        call eq co_tl end =>co_is_end
+                        call and co_compiling co_is_end =>co_do_end
+                        if co_do_end
+                            call concat co_out ENDIF NEWLINE =>co_out
+                        end
+
+                        # each block
+                        call starts_with co_tl each SPACE =>co_is_each
+                        call and co_compiling co_is_each =>co_do_each
+                        if co_do_each
+                            call substr co_tl 5 =>cea_rest
+                            call trim cea_rest =>cea_rest
+                            call split cea_rest SPACE =>cea_toks
+                            call get_item cea_toks 0 =>cea_list
+                            call get_item cea_toks 2 =>cea_var
+                            call concat co_out EACH COLON cea_list COLON cea_var NEWLINE =>co_out
+                        end
+                    end
+                end
+            end
+
+            # close final cap
+            call eq co_cur_cap 1 =>co_close_last
+            if co_close_last
+                call concat co_out RET NEWLINE =>co_out
+            end
+            call concat co_out HALT NEWLINE =>co_out
+
+            call write_file out co_out
+            call concat Compiled SPACE in SPACE to: SPACE out =>co_done
+            call print co_done
+        end
+
+# ── Compile a single "call" line to AKF instructions ─────────
+# Input:  ccl_line
+# Output: co_akf_out (AKF instructions as text)
+
+capability compile_call_line
+    requires ccl_line
+    procedure
+        # strip "call " prefix
+        call substr ccl_line 5 =>ccl_rest
+        call trim ccl_rest =>ccl_rest
+
+        # detect "=>" destination by splitting on ARROW
+        # ARROW = "=>" magic constant
+        call split ccl_rest ARROW =>ccl_arrow_parts
+        call count ccl_arrow_parts =>ccl_nparts
+        call concat EMPTY EMPTY =>ccl_dst
+        call concat ccl_rest EMPTY =>ccl_args_part
+
+        call gt ccl_nparts 1 =>ccl_has_dst
+        if ccl_has_dst
+            # args are before ARROW, dst is after
+            call get_item ccl_arrow_parts 0 =>ccl_args_part
+            call trim ccl_args_part =>ccl_args_part
+            call get_item ccl_arrow_parts 1 =>ccl_dst
+            call trim ccl_dst =>ccl_dst
+        end
+
+        # tokenize args portion
+        call split ccl_args_part SPACE =>ccl_toks
+        call count ccl_toks =>ccl_n
+        call get_item ccl_toks 0 =>ccl_cmd
+
+        # arg count = tokens - 1 (skip cmd)
+        call sub ccl_n 1 =>ccl_argc
+
+        # build AKF instructions
+        call concat EMPTY EMPTY =>co_akf_out
+
+        # push each arg (start at index 1, skip cmd at 0)
+        call set 0 =>ccl_i
+        each ccl_toks do ccl_tok
+            call gt ccl_i 0 =>ccl_past_cmd
+            call lte ccl_i ccl_argc =>ccl_in_range
+            call and ccl_past_cmd ccl_in_range =>ccl_push_arg
+            if ccl_push_arg
+                call concat co_akf_out PUSHV COLON ccl_tok NEWLINE =>co_akf_out
+            end
+            call add ccl_i 1 =>ccl_i
+        end
+
+        # emit CALL (for call_cap: use CALLC)
+        call eq ccl_cmd call_cap =>ccl_is_callcap
+        if ccl_is_callcap
+            call get_item ccl_toks 1 =>ccl_capname
+            call concat co_akf_out CALLC COLON ccl_capname =>co_akf_out
+        end
+        call not ccl_is_callcap =>ccl_normal_call
+        if ccl_normal_call
+            call concat co_akf_out CALL COLON ccl_cmd COLON ccl_argc =>co_akf_out
+        end
+
+        # emit STORE if dst
+        call length ccl_dst =>ccl_dlen
+        call gt ccl_dlen 0 =>ccl_has_dst2
+        if ccl_has_dst2
+            call concat co_akf_out NEWLINE STORE COLON ccl_dst =>co_akf_out
+        end
+
+concept compile
+rel compile can compile_ashy
+rel compile can compile_call_line
+rel compile has zero_c_dependency
+rel compile can generate_akf

@@ -1,0 +1,43 @@
+brain io
+
+# Standard I/O capabilities — the only C primitives Ashy needs for file operations.
+# Everything above this level is written in Ashy.
+
+capability print
+    requires message
+    procedure
+        call print message
+
+capability read_file
+    requires path
+    produces content
+    procedure
+        call read_file path =>content
+
+capability write_file
+    requires path
+    requires content
+    produces result
+    procedure
+        call write_file path content =>result
+
+capability fetch_url
+    requires url
+    produces text
+    procedure
+        call fetch_url url =>text
+
+capability concat
+    requires a
+    requires b
+    produces result
+    procedure
+        call concat a b =>result
+
+capability replace_text
+    requires source
+    requires old_text
+    requires new_text
+    produces result
+    procedure
+        call replace source old_text new_text =>result
